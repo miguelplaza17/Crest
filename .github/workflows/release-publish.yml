@@ -269,12 +269,13 @@ jobs:
 
   # Compiles Crest's interface and core while validation runs. It holds no
   # signing secrets and publishes nothing; the release job signs its products
-  # only once validation has passed.
+  # only once validation has passed. Blacksmith's larger Mac compiles them in
+  # under a third of the time; signing stays on GitHub's runner.
   build:
     name: Build for Mac
     needs: preflight
     if: needs.preflight.outputs.mac == 'true'
-    runs-on: xcode-27
+    runs-on: blacksmith-6vcpu-macos-27
     timeout-minutes: 120
     permissions:
       contents: read
