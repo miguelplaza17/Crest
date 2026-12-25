@@ -19,6 +19,17 @@ protocol BrowserLayoutEditing: AnyObject {
     /// Whether a person may take `piece` out of the layout.
     func mayRemove(_ piece: LayoutPiece) -> Bool
 
+    /// How large a group's picture draws.
+    var groupPictureSize: CGSize { get }
+    /// Where the group `piece`'s buttons stand in it, in order, as parts of its
+    /// width and height.
+    func parts(of piece: LayoutPiece) -> [CGRect]
+    /// Where `carried`, a button of the group `piece`, would go in a picture of
+    /// it with the pointer at `point`, having last aimed at `last`. Nil where
+    /// it goes beside it.
+    func target(for carried: LayoutPiece, in piece: LayoutPiece, at point: CGPoint, after last: LayoutTarget?)
+        -> LayoutTarget?
+
     /// Picks the piece `id`, or the address field or the group that holds the
     /// button `id`.
     func pick(_ id: UUID)
@@ -74,12 +85,6 @@ extension BrowserLayoutEditing {
         guard let shown else { return nil }
         let edit = LayoutEdit.takeOutLayoutAction(TakeOutLayoutAction(cellID: id, id: UUID(), target: target))
         return BrowserLayoutEdit.place(of: piece.id, in: editing(edit, in: shown).layout)?.piece
-    }
-
-    /// Where the group `piece`'s buttons stand in it, in order, as parts of its
-    /// width and height.
-    func parts(of piece: LayoutPiece) -> [CGRect] {
-        (try? core.query(OfferLayoutSplits(piece: piece)))?.cells.map(\.rect) ?? []
     }
 
     /// Arranges the group `piece`'s buttons as `split` says.

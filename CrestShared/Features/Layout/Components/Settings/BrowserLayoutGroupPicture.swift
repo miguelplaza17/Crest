@@ -34,7 +34,6 @@ struct BrowserLayoutGroupPicture: View {
 
     // MARK: - Static Variables
 
-    private static let size = CGSize(width: 200, height: 112)
     private static let gap = CrestSpacing.extraSmall
 
     // MARK: - Variables
@@ -57,6 +56,8 @@ struct BrowserLayoutGroupPicture: View {
     /// The button the editor draws over the settings, off its place here.
     private var lifted: UUID? { drag?.id ?? settling?.id }
 
+    private var size: CGSize { session.groupPictureSize }
+
     private var motion: Animation? { CrestMotion.dragReorder.unlessReducingMotion(reduceMotion) }
 
     // MARK: - Actions - Presentation
@@ -77,7 +78,7 @@ struct BrowserLayoutGroupPicture: View {
                 button(spot, in: (spot.id == drag?.id ? nil : shown.first { $0.id == spot.id }?.frame) ?? spot.frame)
             }
         }
-        .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
         .anchorPreference(key: BrowserLayoutGroupPictureButton.LiftKey.self, value: .bounds) { picture in
             stood.first { $0.id == lifted }.map { lift($0, in: picture) }
         }
@@ -126,7 +127,7 @@ struct BrowserLayoutGroupPicture: View {
         let travel = drag?.translation ?? .zero
         return BrowserLayoutGroupPictureButton.Lift(
             button: spot.button, isPicked: spot.id == picked, isCarried: drag != nil, picture: picture,
-            frame: spot.frame.mirrored(in: Self.size.width, reading: direction)
+            frame: spot.frame.mirrored(in: size.width, reading: direction)
                 .offsetBy(dx: travel.width, dy: travel.height))
     }
 
@@ -162,15 +163,14 @@ struct BrowserLayoutGroupPicture: View {
         drag.translation = translation
         // The parts count from the group's leading edge, and the pointer from
         // its left one.
-        let point = location.mirrored(in: Self.size.width, reading: direction)
-        let room = CGRect(origin: .zero, size: Self.size)
+        let point = location.mirrored(in: size.width, reading: direction)
+        let room = CGRect(origin: .zero, size: size)
         var target: LayoutTarget?
         if room.contains(point), let carried = piece.standing(button.id, as: UUID()) {
             // There is no beside here: at an end of the picture it stays where
             // it last aimed.
             target =
-                LayoutTarget.group(
-                    with: piece, for: carried, drawnAt: room, at: point, after: drag.target, asking: session.core)
+                session.target(for: carried, in: piece, at: point, after: drag.target)
                 ?? drag.target
         }
         if target != drag.target {
@@ -212,8 +212,8 @@ struct BrowserLayoutGroupPicture: View {
     /// each of its edges.
     private func frame(of part: CGRect) -> CGRect {
         CGRect(
-            x: part.minX * Self.size.width, y: part.minY * Self.size.height, width: part.width * Self.size.width,
-            height: part.height * Self.size.height
+            x: part.minX * size.width, y: part.minY * size.height, width: part.width * size.width,
+            height: part.height * size.height
         )
         .insetBy(dx: Self.gap / 2, dy: Self.gap / 2)
     }

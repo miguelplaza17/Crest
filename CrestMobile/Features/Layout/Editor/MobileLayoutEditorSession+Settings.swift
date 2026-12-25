@@ -12,6 +12,7 @@ extension MobileLayoutEditorSession: BrowserLayoutEditing {
 
     var shown: DeviceLayout? { core.state.deviceLayout }
     var liftDistance: CGFloat { Self.fingerLift }
+    var groupPictureSize: CGSize { CGSize(width: 280, height: 64) }
 
     // MARK: - Actions - Picking
 
@@ -22,6 +23,27 @@ extension MobileLayoutEditorSession: BrowserLayoutEditing {
 
     func letGoOfPick() {
         CrestMotion.perform(.selection) { pick(nil) }
+    }
+
+    // MARK: - Actions - A Group
+
+    /// A group's buttons stand in one line under a finger, however they are
+    /// split on the Mac.
+    func parts(of piece: LayoutPiece) -> [CGRect] {
+        let count = piece.buttons.count
+        return (0..<count).map {
+            CGRect(x: CGFloat($0) / CGFloat(count), y: 0, width: 1 / CGFloat(count), height: 1)
+        }
+    }
+
+    func target(
+        for carried: LayoutPiece, in piece: LayoutPiece, at point: CGPoint, after last: LayoutTarget?
+    ) -> LayoutTarget? {
+        guard let actions = piece.actions, !actions.cells.isEmpty else { return nil }
+        let index = Int(point.x / groupPictureSize.width * CGFloat(actions.cells.count))
+        return .layoutGroupTarget(
+            LayoutGroupTarget(
+                pieceID: piece.id, index: min(max(index, 0), actions.cells.count - 1), split: actions.split))
     }
 
     // MARK: - Actions - Changing

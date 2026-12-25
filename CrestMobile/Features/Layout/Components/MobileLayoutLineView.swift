@@ -22,6 +22,7 @@ struct MobileLayoutLineView<ItemView: View>: View {
                 BrowserLayoutLineFit(line: line, grid: columns) {
                     ForEach(line.places) { itemView($0.item) }
                 }
+                .environment(\.sharesLayoutLine, true)
             }
         }
         .padding(context.windowButtonsSide, startInset)
@@ -34,4 +35,9 @@ struct MobileLayoutLineView<ItemView: View>: View {
         BrowserLayoutGrid(
             column: CGFloat(grid.column) - startInset / CGFloat(max(1, grid.count)), gap: CGFloat(grid.gap))
     }
+}
+
+extension EnvironmentValues {
+    /// Whether a piece down a side stands beside others on its line.
+    @Entry var sharesLayoutLine = false
 }

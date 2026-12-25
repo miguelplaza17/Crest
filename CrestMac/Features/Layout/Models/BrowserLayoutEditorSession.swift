@@ -1005,6 +1005,19 @@ extension BrowserLayoutEditorSession: BrowserStoreFirstObservable {}
 
 extension BrowserLayoutEditorSession: BrowserLayoutEditing {
     var liftDistance: CGFloat { Self.liftDistance }
+    var groupPictureSize: CGSize { CGSize(width: 200, height: 112) }
+
+    func parts(of piece: LayoutPiece) -> [CGRect] {
+        (try? core.query(OfferLayoutSplits(piece: piece)))?.cells.map(\.rect) ?? []
+    }
+
+    func target(
+        for carried: LayoutPiece, in piece: LayoutPiece, at point: CGPoint, after last: LayoutTarget?
+    ) -> LayoutTarget? {
+        LayoutTarget.group(
+            with: piece, for: carried, drawnAt: CGRect(origin: .zero, size: groupPictureSize), at: point, after: last,
+            asking: core)
+    }
 
     func words(for piece: LayoutPiece) -> BrowserLayoutPieceWords {
         BrowserLayoutPieceWords(

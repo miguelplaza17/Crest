@@ -141,14 +141,15 @@ struct MobileBrowserSpacePage: View {
     ) -> some View {
         MobileLayoutLineView(
             line: line, isRail: false, grid: arrangement.grid, context: arrangement.pieces
-        ) { itemView($0, of: arrangement, in: listContext) }
+        ) { itemView($0, sharesLine: line.places.count > 1, of: arrangement, in: listContext) }
     }
 
     /// What stands on such a line: the Space's tabs, its pinned tabs, or what
     /// else a person stood between them.
     @ViewBuilder
     private func itemView(
-        _ item: LayoutItem, of arrangement: MobileSideArrangement, in listContext: BrowserSidebarListContext
+        _ item: LayoutItem, sharesLine isShared: Bool, of arrangement: MobileSideArrangement,
+        in listContext: BrowserSidebarListContext
     ) -> some View {
         let editing = arrangement.pieces.model.windowLayout.editing
         if let piece = item.pieces.first(where: { $0.kind == .openTabs }) {
@@ -166,11 +167,13 @@ struct MobileBrowserSpacePage: View {
                     MobileLayoutStandIn(piece: piece)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
-                    pinnedTabs(listContext)
-                        .environment(
-                            \.browserPinnedTabArrangement,
-                            BrowserPinnedTabArrangement(
-                                holds: arrangement.pieces.sizing(of: piece)?.tileRows, showsPlaces: isArranging))
+                    pinnedTabs(
+                        listContext, inset: isArranging && isShared ? MobileLayoutSideLines.sharedWellInset : nil
+                    )
+                    .environment(
+                        \.browserPinnedTabArrangement,
+                        BrowserPinnedTabArrangement(
+                            holds: arrangement.pieces.sizing(of: piece)?.tileRows, showsPlaces: isArranging))
                 }
             }
             .modifier(MobileLayoutPieceEditing(piece: piece, session: editing, space: space))
@@ -181,7 +184,9 @@ struct MobileBrowserSpacePage: View {
         }
     }
 
-    private func pinnedTabs(_ listContext: BrowserSidebarListContext) -> some View {
+    /// The Space's pinned tabs, `inset` off either side, or as far as the
+    /// sidebar's layers stand.
+    private func pinnedTabs(_ listContext: BrowserSidebarListContext, inset: CGFloat? = nil) -> some View {
         let (sharesPinsBefore, sharesPinsAfter) = (sharesPins(with: -1), sharesPins(with: 1))
         let layoutDirection = layoutDirection
         // The bounded pinned grid keeps its intrinsic height. Compressing
@@ -190,7 +195,7 @@ struct MobileBrowserSpacePage: View {
         return BrowserPinnedTabsDropSection(context: listContext)
             .equatable()
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, BrowserSidebarMetrics.layerInset)
+            .padding(.horizontal, inset ?? BrowserSidebarMetrics.layerInset)
             .padding(.vertical, 10)
             // The pinned tabs a neighbouring Space shows too stay still
             // while the strip pages to it, and one of the two draws them.

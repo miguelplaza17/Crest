@@ -9,6 +9,9 @@ struct MobileLayoutSideLines: View {
     /// Mac.
     static let inset = CGFloat(LayoutPieceKind.sideInsetPoints)
     static let lineSpacing = inset
+    /// How far what a piece holds stands off its well's sides beside other
+    /// pieces, close enough that arranging the window leaves it as it stands.
+    static let sharedWellInset: CGFloat = 3
     /// How far apart the buttons of a line are.
     static let spacing: CGFloat = 4
 
