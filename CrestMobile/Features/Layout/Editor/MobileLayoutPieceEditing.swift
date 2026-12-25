@@ -31,6 +31,9 @@ struct MobileLayoutPieceEditing: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // A held tab would otherwise lift out of its piece, its drag heard
+            // by the window under the layer that takes the touches.
+            .transformEnvironment(\.browserDragSourcesAreCovered) { if session.isActive { $0 = true } }
             .opacity(isCarried ? 0 : 1)
             .accessibilityHidden(session.isActive)
             .background {
