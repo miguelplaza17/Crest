@@ -97,7 +97,8 @@ struct MobileLayoutPieceView: View {
 
     @ViewBuilder private var pins: some View {
         switch form {
-        case .row, .bar, .rail, .column: MobileLayoutPinRun(isDown: form == .rail, name: name, context: context)
+        case .row, .bar, .rail, .column:
+            MobileLayoutPinRun(piece: piece, isDown: form == .rail, name: name, context: context)
         case .line: MobileLayoutPinTiles(piece: piece, context: context)
         case .menu: MobileLayoutPinsMenu(name: name, context: context)
         }

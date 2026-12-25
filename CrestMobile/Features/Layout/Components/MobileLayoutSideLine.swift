@@ -19,7 +19,10 @@ struct MobileLayoutSideLine: View {
     var body: some View {
         if isRail {
             ForEach(item.pieces) { piece in
+                // While the window is being arranged the wells of the pinned
+                // and open tabs are as wide as the buttons' beside them.
                 line(of: piece, in: .rail)
+                    .frame(maxWidth: context.isArranging ? MobileLayoutButtonLook.size.width : nil)
             }
         } else if isRow {
             // A row its last button left takes no room.

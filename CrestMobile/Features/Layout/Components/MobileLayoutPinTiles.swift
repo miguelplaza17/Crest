@@ -16,6 +16,10 @@ struct MobileLayoutPinTiles: View {
                 } else {
                     BrowserPinnedTabsDropSection(context: list)
                         .equatable()
+                        .environment(
+                            \.browserPinnedTabArrangement,
+                            BrowserPinnedTabArrangement(
+                                holds: context.sizing(of: piece)?.tileRows, showsPlaces: context.isArranging))
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
