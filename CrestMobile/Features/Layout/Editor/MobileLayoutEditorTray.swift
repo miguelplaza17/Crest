@@ -47,13 +47,14 @@ struct MobileLayoutEditorTray: View {
             }
             .frame(maxHeight: .infinity, alignment: .top)
         }
+        .background(CrestBrandTheme.surface)
+        .clipShape(.rect(cornerRadius: CrestRadius.card, style: .continuous))
+        .crestElevation(.panel)
+        .modifier(BrowserLayoutGroupPictureLiftLayer())
         // The names have a fixed room each, so they grow only so far.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .foregroundStyle(CrestBrandTheme.textDisplay)
         .environment(\.spaceChromeForeground, nil)
-        .background(CrestBrandTheme.surface)
-        .clipShape(.rect(cornerRadius: CrestRadius.card, style: .continuous))
-        .crestElevation(.panel)
         .accessibilityElement(children: .contain)
         .accessibilityAction(.escape) { session.end() }
     }
