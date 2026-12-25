@@ -42,6 +42,7 @@ struct MobileLayoutPieceView: View {
 
     var body: some View {
         drawing
+            .modifier(MobileLayoutPieceSize(sizing: context.sizing(of: piece), form: form))
             .dynamicTypeSize(...form.largestText)
             .environment(\.browserInteractionCapabilities, context.capabilities)
             // Only the pieces in the system's column are its items; the rest

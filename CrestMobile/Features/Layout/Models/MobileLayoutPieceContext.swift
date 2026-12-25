@@ -48,6 +48,12 @@ struct MobileLayoutPieceContext {
     /// rather than opening its menu.
     var isArranging: Bool { model.windowLayout.editing.isActive }
 
+    /// How large a person sized `piece`, or nil for one that stands as large
+    /// as what it holds.
+    func sizing(of piece: LayoutPiece) -> TouchPieceSizing? {
+        model.windowLayout.current?.sizings.first { $0.pieceID == piece.id }
+    }
+
     /// What a finger, and a trackpad beside it, can do with the pieces. Rows
     /// are picked in the sidebar's list alone, which shows what is picked.
     var capabilities: BrowserInteractionCapabilities {
