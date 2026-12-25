@@ -26,9 +26,16 @@ struct MobileLayoutLineView<ItemView: View>: View {
             }
         }
         .padding(context.windowButtonsSide, startInset)
+        .layoutPriority(standsFirst ? 1 : 0)
     }
 
     // MARK: - Actions - Reading
+
+    /// Whether the line takes its room before the others: pinned tabs a person
+    /// sized down a rail, before the open tabs, which scroll in what is left.
+    private var standsFirst: Bool {
+        isRail && line.places[0].item.pieces.contains { context.sizing(of: $0)?.tileRows != nil }
+    }
 
     /// The side's columns, each narrower beside the window's own buttons.
     private var columns: BrowserLayoutGrid {
