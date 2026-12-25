@@ -216,7 +216,7 @@ struct BrowserLayoutEditorSettingsColumn: View {
         symbol: String, title: LocalizedStringResource, detail: Text, goesBack: Bool = true
     ) -> some View {
         BrowserLayoutSettingsHeader(
-            symbol: symbol, title: title, detail: detail, back: goesBack ? session.letGoOfPick : nil)
+            symbol: symbol, title: title, detail: detail, back: goesBack ? { session.letGoOfPick() } : nil)
     }
 
     /// A titled part of the column.
