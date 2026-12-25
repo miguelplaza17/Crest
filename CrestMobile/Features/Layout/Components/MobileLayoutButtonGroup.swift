@@ -41,5 +41,6 @@ struct MobileLayoutButtonGroup: View {
 
     private func view(of button: LayoutPiece) -> some View {
         MobileLayoutPieceView(piece: button, form: form, context: context)
+            .modifier(MobileLayoutLanding(isLanding: context.model.windowLayout.editing.lands(as: button.id)))
     }
 }

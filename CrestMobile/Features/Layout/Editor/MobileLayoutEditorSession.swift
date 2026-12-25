@@ -17,16 +17,15 @@ final class MobileLayoutEditorSession {
         let grip: UnitPoint
     }
 
-    /// Where the carried piece would land for now.
-    private struct Landing {
-        let edge: LayoutEdge?
-        /// What the finger asks for, in order.
-        let asked: [LayoutTarget]
-        /// The first of those the layout takes, and the layout it makes.
-        let target: LayoutTarget?
-        let layout: DeviceLayout?
-        /// Why it takes none of them.
-        let problem: LayoutProblem?
+    /// The piece a person carries, over the window as it stood when they
+    /// lifted it, so what moves out of the way never changes the aim.
+    private struct Lift {
+        let piece: LayoutPiece
+        /// Whether it comes from the tray, so it stands nowhere yet.
+        let isNew: Bool
+        let drawn: StandTouchLayout
+        /// Where it would land for now.
+        var aim: TouchLayoutAim?
     }
 
     // MARK: - Static Variables
@@ -59,8 +58,7 @@ final class MobileLayoutEditorSession {
     @ObservationIgnored var columnEdge: LayoutEdge?
     private var candidate: DeviceLayout?
     private var sizing: DeviceLayout?
-    @ObservationIgnored private var aim: MobileLayoutAim?
-    @ObservationIgnored private var landing: Landing?
+    @ObservationIgnored private var lift: Lift?
     /// The layout a move or a new piece made, which leaves the sidebar as wide
     /// as it was.
     @ObservationIgnored private var placed: Int64?
@@ -136,11 +134,12 @@ final class MobileLayoutEditorSession {
     /// What the core needs of the editor's window, once it has drawn.
     var editorFacts: TouchEditorFacts? {
         guard let map, let (ground, mostPins) = stage else { return nil }
+        let standing = frames.standing(in: map, on: ground)
         let pins = BrowserPinnedTabReorderLayout(ids: []).applyingPreferences(width: .infinity, touch: true)
         return TouchEditorFacts(
             window: LayoutFrame(CGRect(origin: .zero, size: ground.size)), page: LayoutFrame(ground.page),
             tray: LayoutFrame(ground.tray), column: ground.systemColumn.map(LayoutFrame.init),
-            frames: frames.standing(in: map, on: ground).frames.map {
+            frames: standing.frames.merging(standing.heldFrames) { piece, _ in piece }.map {
                 TouchFrame(id: $0.key, frame: LayoutFrame($0.value))
             },
             readsRightToLeft: ground.readsRightToLeft, mostPins: mostPins,
@@ -178,25 +177,19 @@ final class MobileLayoutEditorSession {
         let standing = frames.standing(in: map, on: ground)
         guard let id = standing.piece(at: point), let frame = standing.frames[id], let piece = map.place(of: id)?.piece
         else { return }
-        lift(
-            MobileLayoutAim(piece: piece, isNew: false, ground: ground, map: map, standing: standing), from: frame,
-            at: point)
+        lift(piece, isNew: false, from: frame, at: point)
     }
 
     /// Takes a new piece up from the tray, where `plate` draws it.
-    func lift(_ offered: TouchLayoutPiece, from plate: CGRect, at point: CGPoint, on ground: MobileLayoutGround) {
-        guard let map else { return }
-        let standing = frames.standing(in: map, on: ground)
-        lift(
-            MobileLayoutAim(
-                piece: offered.made(id: UUID()), isNew: true, ground: ground, map: map, standing: standing),
-            from: plate, at: point)
+    func lift(_ offered: TouchLayoutPiece, from plate: CGRect, at point: CGPoint) {
+        lift(offered.made(id: UUID()), isNew: true, from: plate, at: point)
     }
 
-    private func lift(_ aim: MobileLayoutAim, from frame: CGRect, at point: CGPoint) {
-        guard isActive, carried == nil else { return }
-        self.aim = aim
-        landing = nil
+    private func lift(_ piece: LayoutPiece, isNew: Bool, from frame: CGRect, at point: CGPoint) {
+        guard isActive, carried == nil, let layout = core.state.deviceLayout, let window, let facts = editorFacts
+        else { return }
+        lift = Lift(
+            piece: piece, isNew: isNew, drawn: StandTouchLayout(layout: layout, facts: window, editor: facts))
         finger = point
         let grip = UnitPoint(
             x: min(max((point.x - frame.minX) / max(frame.width, 1), 0), Self.furthestGrip),
@@ -204,7 +197,7 @@ final class MobileLayoutEditorSession {
         CrestMotion.perform(.dragPreview) {
             pick(nil)
             carried = Carried(
-                piece: aim.piece,
+                piece: piece,
                 size: CGSize(
                     width: min(frame.width, Self.mostCarried.width), height: min(frame.height, Self.mostCarried.height)),
                 grip: grip)
@@ -214,28 +207,32 @@ final class MobileLayoutEditorSession {
     /// Follows the finger to `point`, and shows the layout as letting go there
     /// would leave it.
     func carry(to point: CGPoint) {
-        guard let aim else { return }
-        guard core.state.deviceLayout?.revision == aim.map.layout.revision else { return cancel() }
+        guard let lift else { return }
+        guard core.state.deviceLayout?.revision == lift.drawn.layout.revision else { return cancel() }
         finger = point
-        let edge = aim.ground.edge(at: point, held: landing?.edge)
-        let asked = aim.targets(at: point, over: edge)
-        guard asked != landing?.asked else { return }
-        let landing = landing(of: aim.piece, on: edge, among: asked)
-        self.landing = landing
-        CrestMotion.perform(.dragReorder) { candidate = landing.layout }
+        guard
+            let aim = try? core.query(
+                AimTouchLayoutPiece(
+                    drawn: lift.drawn, facts: .current, carried: lift.piece, isNew: lift.isNew,
+                    pointer: CarryPoint(point), held: lift.aim?.edge))
+        else { return }
+        self.lift?.aim = aim
+        // A place answered again may name what it makes anew, so the window
+        // keeps the layout it shows.
+        guard aim.target != lift.aim?.target else { return }
+        CrestMotion.perform(.dragReorder) { candidate = aim.layout }
     }
 
     /// Puts the carried piece where it would land, or back where nothing takes
     /// it.
     func drop() {
-        guard let aim else { return }
-        let landing = landing
+        guard let lift else { return }
         CrestMotion.perform(.dragReorder) {
-            if let target = landing?.target {
-                if place(aim.piece, at: target, from: aim.map.layout.revision) { pick(aim.piece.id) }
-            } else if let problem = landing?.problem {
+            if let target = lift.aim?.target {
+                if place(lift.piece, at: target, from: lift.drawn.layout.revision) { pickDropped(lift.piece) }
+            } else if let problem = lift.aim?.problem {
                 refuse(problem)
-                if !aim.isNew { pick(aim.piece.id) }
+                if !lift.isNew { pick(lift.piece.id) }
             }
             letGo()
         }
@@ -243,15 +240,34 @@ final class MobileLayoutEditorSession {
 
     /// Puts the carried piece back.
     func cancel() {
-        guard aim != nil else { return }
+        guard lift != nil else { return }
         CrestMotion.perform(.dragReorder) { letGo() }
     }
 
     private func letGo() {
-        aim = nil
-        landing = nil
+        lift = nil
         carried = nil
         candidate = nil
+    }
+
+    /// Picks `piece` where it now stands: a piece of its own, or a button of
+    /// the group or the address field that took it in.
+    private func pickDropped(_ piece: LayoutPiece) {
+        let pieces = shown.map { BrowserLayoutEdit.readingOrder(of: $0) } ?? []
+        guard let id = names(of: piece).first(where: { id in pieces.contains { $0.includes(id) } }) else { return }
+        pick(id)
+    }
+
+    /// Whether the carried piece would become the button `id` of a group or
+    /// of the address field, which is then its place there.
+    func lands(as id: UUID) -> Bool {
+        carried.map { names(of: $0.piece).contains(id) } ?? false
+    }
+
+    /// What a layout finds `piece` by wherever it goes: the address field
+    /// keeps the piece's own name for it, and a group its button's.
+    private func names(of piece: LayoutPiece) -> [UUID] {
+        [piece.id] + (piece.actions?.cells.map(\.id) ?? [])
     }
 
     // MARK: - Actions - Placing
@@ -291,22 +307,15 @@ final class MobileLayoutEditorSession {
     /// Moves the piece `id` a step.
     func take(_ step: MobileLayoutStep, with id: UUID) {
         guard let piece = map?.place(of: id)?.piece else { return }
-        let landing = landing(of: piece, on: nil, among: step.targets)
-        guard let target = landing.target else { return refuse(landing.problem) }
-        CrestMotion.perform(.dragReorder) { _ = place(piece, at: target) }
-    }
-
-    /// What the first of `asked` the layout takes makes of it.
-    private func landing(of piece: LayoutPiece, on edge: LayoutEdge?, among asked: [LayoutTarget]) -> Landing {
         var problem: LayoutProblem?
-        for target in asked {
+        for target in step.targets {
             guard let edited = tried(.moveLayoutPiece(MoveLayoutPiece(piece: piece, target: target))) else { continue }
             guard let broken = edited.problem else {
-                return Landing(edge: edge, asked: asked, target: target, layout: edited.layout, problem: nil)
+                return CrestMotion.perform(.dragReorder) { _ = place(piece, at: target) }
             }
             problem = problem ?? broken
         }
-        return Landing(edge: edge, asked: asked, target: nil, layout: nil, problem: problem)
+        refuse(problem)
     }
 
     private func place(_ piece: LayoutPiece, at target: LayoutTarget, from revision: Int64? = nil) -> Bool {
