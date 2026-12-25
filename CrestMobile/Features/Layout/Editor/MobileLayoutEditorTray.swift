@@ -97,7 +97,8 @@ struct MobileLayoutEditorTray: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .environment(
-            \.browserInteractionCapabilities, BrowserInteractionCapabilities(supportsHover: false, supportsTouch: true))
+            \.browserInteractionCapabilities, BrowserInteractionCapabilities(supportsHover: false, supportsTouch: true)
+        )
         .id(place.piece.id)
     }
 
