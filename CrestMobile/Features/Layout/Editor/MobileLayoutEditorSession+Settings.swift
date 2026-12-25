@@ -83,7 +83,7 @@ extension MobileLayoutEditorSession: BrowserLayoutEditing {
         // How Crest looks is among them, and so is where the piece stands, so
         // a change of either asks again.
         _ = (core.state.deviceAppearance, pickedFrames)
-        guard let shown, let window, let facts = editorFacts else { return nil }
+        guard let shown = drawnBySizing ?? shown, let window, let facts = editorFacts else { return nil }
         return try? core.query(
             DescribeTouchLayoutPiece(
                 drawn: StandTouchLayout(layout: shown, facts: window, editor: facts), facts: .current, id: id,

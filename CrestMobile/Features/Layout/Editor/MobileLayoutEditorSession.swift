@@ -56,6 +56,8 @@ final class MobileLayoutEditorSession {
     /// The edge the layout counts the system's own column to, where the window
     /// has one, as the window was laid out last.
     @ObservationIgnored var columnEdge: LayoutEdge?
+    /// The grabber of the picked piece, or the share line, under a finger.
+    var hold: Hold?
     private var candidate: DeviceLayout?
     private var sizing: DeviceLayout?
     @ObservationIgnored private var lift: Lift?
@@ -78,11 +80,28 @@ final class MobileLayoutEditorSession {
     /// leave it.
     var rendered: DeviceLayout? { candidate ?? sizing }
 
+    /// Whether the picked piece itself is, rather than a button it holds,
+    /// whose settings show instead.
+    var isPieceWhole: Bool { button == nil || button == selection }
+
+    /// The grabber a finger holds.
+    var held: BrowserLayoutEditorGrip? {
+        guard case .grip(let grip, _, _) = hold?.handle else { return nil }
+        return grip
+    }
+
     /// The device's layout, as the editor reads it.
     var map: MobileLayoutMap? { core.state.deviceLayout.map(MobileLayoutMap.init) }
 
-    /// The picked piece and where it stands, while the layout holds it.
-    var picked: MobileLayoutMap.Place? { selection.flatMap { map?.place(of: $0) } }
+    /// The picked piece and where it stands, while the layout holds it: at the
+    /// size a finger is giving it, while one is.
+    var picked: MobileLayoutMap.Place? {
+        let map = drawnBySizing.map(MobileLayoutMap.init) ?? map
+        return selection.flatMap { map?.place(of: $0) }
+    }
+
+    /// The layout as the finger on a piece's grabber would leave it.
+    var drawnBySizing: DeviceLayout? { hold == nil ? nil : sizing }
 
     // MARK: - Initializers
 
@@ -101,6 +120,7 @@ final class MobileLayoutEditorSession {
     func end() {
         guard isActive else { return }
         cancel()
+        hold = nil
         CrestMotion.perform(.chrome) {
             pick(nil)
             sizing = nil
@@ -349,8 +369,16 @@ final class MobileLayoutEditorSession {
         return next.extent(of: edge)
     }
 
-    /// Makes `edit`, which sized an edge, or leaves the edge as it was without
-    /// one. False when nothing was made.
+    /// Shows the window as `edit`, which a finger on a piece is still making,
+    /// would leave it. False where the layout would not take it.
+    func show(_ edit: LayoutEdit) -> Bool {
+        guard let edited = tried(edit), edited.problem == nil else { return false }
+        if edited.layout != sizing { CrestMotion.perform(.dragReorder) { sizing = edited.layout } }
+        return true
+    }
+
+    /// Makes `edit`, which sized an edge or a piece, or leaves it as it was
+    /// without one. False when nothing was made.
     func settle(by edit: LayoutEdit?) -> Bool {
         var isMade = false
         CrestMotion.perform(.dragReorder) {

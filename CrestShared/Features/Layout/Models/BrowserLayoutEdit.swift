@@ -102,6 +102,11 @@ extension LayoutPieceKind {
 }
 
 extension LayoutPiece {
+    /// Whether the piece grows down a wide side into what the side has left.
+    var growsDownSide: Bool {
+        !kind.isControl && grows && kind.side?.grows == true
+    }
+
     /// The piece with what it is given changed and the rest of its size
     /// kept: its units along its region, whether it grows, the columns it
     /// takes across a side and those it leaves empty before it.

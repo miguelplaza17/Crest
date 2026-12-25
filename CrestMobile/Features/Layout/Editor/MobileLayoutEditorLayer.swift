@@ -89,6 +89,7 @@ struct MobileLayoutEditorLayer: View {
         .onDisappear { session.end() }
         .sensoryFeedback(.impact(weight: .light), trigger: session.carried?.piece.id) { _, id in id != nil }
         .sensoryFeedback(.impact(weight: .light), trigger: session.refusals)
+        .sensoryFeedback(.selection, trigger: session.hold?.edit) { _, edit in edit != nil }
     }
 
     /// The window as the editor sees it, which the session keeps to describe a
@@ -126,6 +127,7 @@ struct MobileLayoutEditorLayer: View {
             }
         }
         MobileLayoutRemoveBadge(session: session, ground: ground)
+        MobileLayoutPieceGrips(session: session, ground: ground)
         if let carried = session.carried {
             MobileLayoutCarriedPiece(carried: carried, session: session, space: space)
                 .transition(.opacity)

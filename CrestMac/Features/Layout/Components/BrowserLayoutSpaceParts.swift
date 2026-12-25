@@ -65,7 +65,7 @@ struct BrowserLayoutSpaceParts {
     /// Whether anything of the parts grows down the side into what it has
     /// left.
     @MainActor var growsDown: Bool {
-        items.compactMap(BrowserLayoutPlan.piece).contains(where: BrowserLayoutPlan.growsDownSide)
+        items.compactMap(BrowserLayoutPlan.piece).contains(where: \.growsDownSide)
     }
 
     /// The items in lines across a side `columns` columns wide; each a line
