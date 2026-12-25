@@ -16,6 +16,8 @@ struct MobileLayoutSideLines: View {
 
     let items: [LayoutItem]
     let isRail: Bool
+    /// The columns the side stands on.
+    let grid: LayoutGrid
     /// The room the window's own buttons take beside the first line.
     var firstLineInset: CGFloat = 0
     var wearsGlass = false
@@ -23,11 +25,21 @@ struct MobileLayoutSideLines: View {
 
     var body: some View {
         VStack(spacing: isRail ? Self.spacing : Self.lineSpacing) {
-            ForEach(Array(items.enumerated()), id: \.element.lineID) { index, item in
-                MobileLayoutSideLine(item: item, isRail: isRail, wearsGlass: wearsGlass, context: context)
-                    .padding(context.windowButtonsSide, index == 0 ? firstLineInset : 0)
+            ForEach(Array(lines.enumerated()), id: \.element.id) { index, line in
+                MobileLayoutLineView(
+                    line: line, isRail: isRail, grid: grid, startInset: index == 0 ? firstLineInset : 0,
+                    context: context
+                ) { item in
+                    MobileLayoutSideLine(item: item, isRail: isRail, wearsGlass: wearsGlass, context: context)
+                }
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    // MARK: - Actions - Reading
+
+    private var lines: [BrowserLayoutLine] {
+        BrowserLayoutLine.lines(of: items, columns: grid.count, inRail: isRail, core: context.browser.core)
     }
 }

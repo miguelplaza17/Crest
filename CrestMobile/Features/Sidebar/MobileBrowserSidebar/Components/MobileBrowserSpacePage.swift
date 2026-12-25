@@ -94,11 +94,13 @@ struct MobileBrowserSpacePage: View {
     @ViewBuilder private func lines(_ listContext: BrowserSidebarListContext) -> some View {
         if let arrangement {
             let lines = arrangement.bodyLines
-            if !isArranging, let list = lines.firstIndex(where: \.holdsOpenTabs) {
+            if !isArranging, let list = lines.firstIndex(where: \.holdsOpenTabs),
+                lines[list].line.isWhole(of: arrangement.grid.count)
+            {
                 tabList(listContext)
                     .safeAreaInset(edge: .top, spacing: 0) {
                         VStack(spacing: 0) {
-                            ForEach(lines[..<list]) { line($0.item, of: arrangement, in: listContext) }
+                            ForEach(lines[..<list]) { line($0.line, of: arrangement, in: listContext) }
                             header(listContext)
                                 .modifier(MobileSaveDropPlace(space: space))
                                 .modifier(MobileListHeadBlur(isOverRows: listRunsUnderHead))
@@ -107,13 +109,13 @@ struct MobileBrowserSpacePage: View {
                     }
                     .safeAreaInset(edge: .bottom, spacing: 0) {
                         VStack(spacing: 0) {
-                            ForEach(lines[(list + 1)...]) { line($0.item, of: arrangement, in: listContext) }
+                            ForEach(lines[(list + 1)...]) { line($0.line, of: arrangement, in: listContext) }
                         }
                         .modifier(MobileListCover())
                     }
             } else {
                 VStack(spacing: isArranging ? MobileLayoutSideLines.lineSpacing : 0) {
-                    ForEach(lines) { line($0.item, of: arrangement, in: listContext) }
+                    ForEach(lines) { line($0.line, of: arrangement, in: listContext) }
                     // The list fills its side. One without it keeps its lines
                     // at the top.
                     if !arrangement.holdsOpenTabs { Spacer(minLength: 0) }
@@ -133,10 +135,19 @@ struct MobileBrowserSpacePage: View {
         }
     }
 
-    /// One line of a layout of the window's own that pages with the Space: its
-    /// tabs, its pinned tabs, or what else a person stood between them.
-    @ViewBuilder
+    /// One line of a layout of the window's own that pages with the Space.
     private func line(
+        _ line: BrowserLayoutLine, of arrangement: MobileSideArrangement, in listContext: BrowserSidebarListContext
+    ) -> some View {
+        MobileLayoutLineView(
+            line: line, isRail: false, grid: arrangement.grid, context: arrangement.pieces
+        ) { itemView($0, of: arrangement, in: listContext) }
+    }
+
+    /// What stands on such a line: the Space's tabs, its pinned tabs, or what
+    /// else a person stood between them.
+    @ViewBuilder
+    private func itemView(
         _ item: LayoutItem, of arrangement: MobileSideArrangement, in listContext: BrowserSidebarListContext
     ) -> some View {
         let editing = arrangement.pieces.model.windowLayout.editing
@@ -156,6 +167,10 @@ struct MobileBrowserSpacePage: View {
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
                     pinnedTabs(listContext)
+                        .environment(
+                            \.browserPinnedTabArrangement,
+                            BrowserPinnedTabArrangement(
+                                holds: arrangement.pieces.sizing(of: piece)?.tileRows, showsPlaces: isArranging))
                 }
             }
             .modifier(MobileLayoutPieceEditing(piece: piece, session: editing, space: space))

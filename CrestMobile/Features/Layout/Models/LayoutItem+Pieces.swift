@@ -18,15 +18,6 @@ extension LayoutItem {
         guard case .layoutPiece(let piece) = self else { return false }
         return piece.kind == .addressField
     }
-
-    /// Itself, for a list that keeps each line's view with its line.
-    var lineID: UUID {
-        switch self {
-        case .layoutPiece(let piece): piece.id
-        case .layoutRow(let row): row.id
-        case .layoutKeptItem(let item): item.id
-        }
-    }
 }
 
 extension LayoutPiece {
