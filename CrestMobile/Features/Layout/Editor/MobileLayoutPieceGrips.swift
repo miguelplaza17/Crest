@@ -4,6 +4,15 @@ import SwiftUI
 /// the line between it and the piece it grows beside. A finger drags them as
 /// a pointer does on the Mac, and what it makes reads out while it does.
 struct MobileLayoutPieceGrips: View {
+    // MARK: - Types
+
+    /// Where a finger takes hold of a grabber or of the share line, and what
+    /// it holds then.
+    private struct Handle {
+        let area: CGRect
+        let lift: (CGPoint) -> Void
+    }
+
     // MARK: - Static Variables
 
     /// How far either side of its line a grabber takes a finger. It stands
@@ -27,36 +36,23 @@ struct MobileLayoutPieceGrips: View {
     // MARK: - Actions - Drawing
 
     var body: some View {
-        if session.carried == nil, session.isPieceWhole {
-            let placements = session.placements
-            if let placement = placements.first(where: { $0.piece.id == session.selection }) {
-                let line = shareLine(in: placements, for: placement)
-                grips(of: placement, line: line)
-                if let line { share(along: line) }
-                readout(of: placement, line: line)
-                    .allowsHitTesting(false)
-            }
+        if let (placement, line) = shown {
+            grips(of: placement, line: line)
+            if let line { share(along: line) }
+            handles(handles(of: placement, line: line))
+            readout(of: placement, line: line)
+                .allowsHitTesting(false)
         }
     }
 
     @ViewBuilder private func grips(of placement: BrowserLayoutPlacement, line: BrowserLayoutEditorShareLine?)
         -> some View
     {
-        // Where the share line stands at the end of the piece's run, it is
-        // what moves that edge: a finger couldn't tell the two apart.
-        let endsAtLine = line?.first.piece.id == placement.piece.id
-        let offered = placement.grips.filter { !(endsAtLine && $0 == .run) }
+        let offered = offered(by: placement, line: line)
         let beside = BrowserLayoutEditorGrip.Corners(
             leading: offered.contains(.leadingCorner), trailing: offered.contains(.corner))
-        // The corners last, over the edges they meet.
-        ForEach(offered.reversed(), id: \.self) { grip in
-            let isUnderBadge =
-                !grip.isCorner && grip.isLeading && !placement.piece.kind.isRequiredByTouch
-            let badge = isUnderBadge ? placement.frame.minY + Self.badgeDepth : nil
-            if let path = grip.path(
-                of: placement, around: placement.frame, radius: MobileLayoutPieceEditing.cornerRadius, beside: beside,
-                below: badge)
-            {
+        ForEach(offered, id: \.self) { grip in
+            if let path = path(of: grip, on: placement, beside: beside) {
                 let isHeld = session.held == grip
                 let bounds = path.boundingRect.insetBy(dx: -Self.outset, dy: -Self.outset)
                 BrowserLayoutEditorGripMark(
@@ -67,8 +63,6 @@ struct MobileLayoutPieceGrips: View {
                 .flipsForRightToLeftLayoutDirection(true)
                 .opacity(session.hold == nil || isHeld ? 1 : Self.restingOpacity)
                 .position(x: bounds.midX, y: bounds.midY)
-                let area = area(of: grip, on: placement, below: badge)
-                handle(area) { session.hold(grip, of: placement, at: $0) }
             }
         }
     }
@@ -80,22 +74,38 @@ struct MobileLayoutPieceGrips: View {
             .frame(width: rect.width, height: rect.height)
             .position(x: rect.midX, y: rect.midY)
             .allowsHitTesting(false)
-        handle(line.hitRect(reach: Self.reach)) { _ in session.hold(line) }
     }
 
-    /// Where a finger takes hold of something, and drags it. VoiceOver sizes
-    /// the piece in its settings.
-    private func handle(_ area: CGRect, lift: @escaping (CGPoint) -> Void) -> some View {
-        Color.clear
-            .contentShape(.rect)
-            .frame(width: area.width, height: area.height)
-            .gesture(
-                MobileLayoutCarry(
-                    lift: { lift(ground.reading($0)) }, move: { session.pull(to: ground.reading($0)) },
-                    drop: { session.release(keeps: true) }, cancel: { session.release(keeps: false) })
-            )
-            .position(x: area.midX, y: area.midY)
-            .accessibilityHidden(true)
+    /// Where a finger drags the piece's grabbers and its share line. VoiceOver
+    /// sizes the piece in its settings.
+    private func handles(_ handles: [Handle]) -> some View {
+        ForEach(handles.indices, id: \.self) { index in
+            let area = handles[index].area
+            Color.clear
+                .contentShape(.rect)
+                .frame(width: area.width, height: area.height)
+                .gesture(
+                    MobileLayoutCarry(
+                        lift: { handles[index].lift(ground.reading($0)) },
+                        move: { session.pull(to: ground.reading($0)) },
+                        drop: { session.release(keeps: true) }, cancel: { session.release(keeps: false) })
+                )
+                .position(x: area.midX, y: area.midY)
+                .accessibilityHidden(true)
+        }
+    }
+
+    // MARK: - Actions - Taking Hold
+
+    /// Takes hold of the grabber or the share line at `point`, and says whether
+    /// one is there. The system gives a finger to whatever lies under all of
+    /// it, so one that comes down on a grabber often reaches the layer behind.
+    func take(at point: CGPoint) -> Bool {
+        guard let (placement, line) = shown,
+            let handle = handles(of: placement, line: line).last(where: { $0.area.contains(point) })
+        else { return false }
+        handle.lift(point)
+        return true
     }
 
     // MARK: - Actions - Reading Out
@@ -132,6 +142,56 @@ struct MobileLayoutPieceGrips: View {
     }
 
     // MARK: - Actions - Measuring
+
+    /// The picked piece as it stands, and the line it shares room by, while its
+    /// grabbers show.
+    private var shown: (placement: BrowserLayoutPlacement, line: BrowserLayoutEditorShareLine?)? {
+        guard session.carried == nil, session.isPieceWhole else { return nil }
+        let placements = session.placements
+        guard let placement = placements.first(where: { $0.piece.id == session.selection }) else { return nil }
+        return (placement, shareLine(in: placements, for: placement))
+    }
+
+    /// The piece's grabbers, the corners last, over the edges they meet. Where
+    /// the share line stands at the end of the piece's run, it is what moves
+    /// that edge: a finger couldn't tell the two apart.
+    private func offered(by placement: BrowserLayoutPlacement, line: BrowserLayoutEditorShareLine?)
+        -> [BrowserLayoutEditorGrip]
+    {
+        let endsAtLine = line?.first.piece.id == placement.piece.id
+        return placement.grips.filter { !(endsAtLine && $0 == .run) }.reversed()
+    }
+
+    /// The topmost last.
+    private func handles(of placement: BrowserLayoutPlacement, line: BrowserLayoutEditorShareLine?) -> [Handle] {
+        let offered = offered(by: placement, line: line)
+        let beside = BrowserLayoutEditorGrip.Corners(
+            leading: offered.contains(.leadingCorner), trailing: offered.contains(.corner))
+        let grips = offered.filter { path(of: $0, on: placement, beside: beside) != nil }.map { grip in
+            Handle(area: area(of: grip, on: placement, below: badge(over: grip, on: placement))) {
+                session.hold(grip, of: placement, at: $0)
+            }
+        }
+        return grips
+            + (line.map { line in
+                [Handle(area: line.hitRect(reach: Self.reach)) { _ in session.hold(line) }]
+            } ?? [])
+    }
+
+    private func path(
+        of grip: BrowserLayoutEditorGrip, on placement: BrowserLayoutPlacement, beside: BrowserLayoutEditorGrip.Corners
+    ) -> Path? {
+        grip.path(
+            of: placement, around: placement.frame, radius: MobileLayoutPieceEditing.cornerRadius, beside: beside,
+            below: badge(over: grip, on: placement))
+    }
+
+    /// How far down the remove button reaches over `grip`, or nil where it
+    /// stands clear of it.
+    private func badge(over grip: BrowserLayoutEditorGrip, on placement: BrowserLayoutPlacement) -> CGFloat? {
+        guard !grip.isCorner, grip.isLeading, !placement.piece.kind.isRequiredByTouch else { return nil }
+        return placement.frame.minY + Self.badgeDepth
+    }
 
     /// The line between the piece and the one it grows beside across a bar or
     /// a row. Down a side the window stands each piece as tall as what it
