@@ -6,8 +6,8 @@ struct MobileLayoutPieceChoice {
     // MARK: - Types
 
     /// The ways each piece can be drawn that the core has no setting for.
-    /// Most have none. A look the device
-    /// keeps shows only down a wide side, so only a piece there offers it.
+    /// Most have none. A look the device keeps shows only down a wide side, so
+    /// only a piece there offers it.
     private struct Offer: LayoutPieceRoleVisitor {
         let piece: LayoutPiece
         let standsDownWideSide: Bool
