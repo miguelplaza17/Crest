@@ -13,7 +13,7 @@ struct MobileLayoutSideLine: View {
     /// Whether the line is a row of buttons, or one button.
     private var isRow: Bool {
         guard case .layoutPiece(let piece) = item else { return true }
-        return piece.command != nil
+        return piece.standsAsButton
     }
 
     var body: some View {

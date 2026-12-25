@@ -53,6 +53,14 @@ struct MobileLayoutPieceView: View {
     // MARK: - Actions - Drawing
 
     @ViewBuilder private var drawing: some View {
+        if piece.isGroup {
+            MobileLayoutButtonGroup(piece: piece, form: form, context: context)
+        } else {
+            single
+        }
+    }
+
+    @ViewBuilder private var single: some View {
         switch MobileLayoutPieceRole(piece) {
         case .address: address
         case .pins: pins
