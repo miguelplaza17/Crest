@@ -55,7 +55,7 @@ struct MobileLayoutEditorLayer: View {
             // stack stays, so each thing on it comes in on its own.
             ZStack {
                 if session.isActive {
-                    stage(MobileLayoutGround(proxy, placement: placement, direction: direction))
+                    stage(ground(proxy))
                 }
             }
             .frame(
@@ -89,6 +89,14 @@ struct MobileLayoutEditorLayer: View {
         .onDisappear { session.end() }
         .sensoryFeedback(.impact(weight: .light), trigger: session.carried?.piece.id) { _, id in id != nil }
         .sensoryFeedback(.impact(weight: .light), trigger: session.refusals)
+    }
+
+    /// The window as the editor sees it, which the session keeps to describe a
+    /// piece by.
+    private func ground(_ proxy: GeometryProxy) -> MobileLayoutGround {
+        let ground = MobileLayoutGround(proxy, placement: placement, direction: direction)
+        session.stand(on: ground, mostPins: browser.availableSpaces.map(\.shownPins.count).max() ?? 0)
+        return ground
     }
 
     /// Everything the layer draws, from the page's cover to the piece in a

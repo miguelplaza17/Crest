@@ -65,7 +65,16 @@ final class MobileLayoutEditorSession {
     /// as it was.
     @ObservationIgnored private var placed: Int64?
     @ObservationIgnored private let frames = MobileLayoutFrames()
-    @ObservationIgnored private let core: CrestCore
+    /// The window as it was laid out last, and as its editor stands in it,
+    /// which the core describes a piece by.
+    @ObservationIgnored var window: TouchWindowFacts?
+    @ObservationIgnored private var stage: (ground: MobileLayoutGround, mostPins: Int)?
+    /// The button picked of a group or an address field, whose own settings
+    /// show among the piece's.
+    private(set) var button: UUID?
+    /// Puts back the button carried in a group's picture, while one is.
+    @ObservationIgnored var buttonReleaser: (() -> Void)?
+    @ObservationIgnored let core: CrestCore
 
     /// The layout as the piece being carried, or the edge being sized, would
     /// leave it.
@@ -118,12 +127,40 @@ final class MobileLayoutEditorSession {
         if piece == selection { pickedFrames = frames.all(of: piece) }
     }
 
+    /// Keeps the `ground` the editor stands on, in a window of which no Space
+    /// pins more than `mostPins`.
+    func stand(on ground: MobileLayoutGround, mostPins: Int) {
+        stage = (ground, mostPins)
+    }
+
+    /// What the core needs of the editor's window, once it has drawn.
+    var editorFacts: TouchEditorFacts? {
+        guard let map, let (ground, mostPins) = stage else { return nil }
+        let pins = BrowserPinnedTabReorderLayout(ids: []).applyingPreferences(width: .infinity, touch: true)
+        return TouchEditorFacts(
+            window: LayoutFrame(CGRect(origin: .zero, size: ground.size)), page: LayoutFrame(ground.page),
+            tray: LayoutFrame(ground.tray), column: ground.systemColumn.map(LayoutFrame.init),
+            frames: frames.standing(in: map, on: ground).frames.map {
+                TouchFrame(id: $0.key, frame: LayoutFrame($0.value))
+            },
+            readsRightToLeft: ground.readsRightToLeft, mostPins: mostPins,
+            pinnedPitch: Double(pins.tileHeight + pins.tileSpacing), pinnedGap: Double(pins.tileSpacing),
+            pinRows: LayoutEditFacts.current.pinRows)
+    }
+
     // MARK: - Actions - Picking
 
     /// Picks the piece `id`, or none.
     func pick(_ id: UUID?) {
         selection = id
+        button = nil
         pickedFrames = id.map(frames.all) ?? []
+    }
+
+    /// Picks the piece `id`, and the button `button` it is or holds.
+    func pick(_ id: UUID?, button: UUID) {
+        pick(id)
+        self.button = id == nil ? nil : button
     }
 
     /// Picks what stands at `point`, or lets go of it when it was picked.

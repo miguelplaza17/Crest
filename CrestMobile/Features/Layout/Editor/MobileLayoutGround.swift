@@ -75,6 +75,11 @@ struct MobileLayoutGround {
         LayoutEdge.all.filter { $0 != placement.column?.edge }
     }
 
+    /// Where the system draws its column, or nil where it draws none.
+    var systemColumn: CGRect? { placement.column == nil ? nil : column }
+
+    var readsRightToLeft: Bool { direction == .rightToLeft }
+
     /// Whether the system's column runs across the window's top, as it does
     /// while the window stands upright.
     var columnRunsAcross: Bool { column.width > column.height }

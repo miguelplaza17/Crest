@@ -24,23 +24,6 @@ extension LayoutPiece {
     /// The command a button of the layout runs, or nil for any other piece.
     var command: BrowserCommand? { actions?.cells.first?.command }
 
-    /// Whether it is a group of buttons rather than a plain one: it holds more
-    /// than one, or was placed as a group, whatever it holds.
-    var isGroup: Bool { actions.map { $0.stays || $0.cells.count > 1 } ?? false }
-
     /// Whether it stands among the buttons of its row: one of them, or a group.
     var standsAsButton: Bool { command != nil || isGroup }
-
-    /// The buttons it is, each a piece of its own: itself, or in a group one
-    /// for each it holds. None for any other piece.
-    var buttons: [LayoutPiece] {
-        guard let actions else { return [] }
-        guard isGroup else { return [self] }
-        return actions.cells.map { cell in
-            LayoutPiece(
-                id: cell.id, kind: kind, units: 0, grows: false, breadth: 0, weight: 1, holds: nil, lead: 0,
-                startsLine: false, hidesTitle: false, keepsRoom: false, limitsPins: false, iconSize: nil,
-                actions: LayoutActions(split: .columns, cells: [cell], stays: false), isSized: false)
-        }
-    }
 }

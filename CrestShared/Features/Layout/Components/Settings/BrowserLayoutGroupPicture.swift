@@ -42,7 +42,7 @@ struct BrowserLayoutGroupPicture: View {
     let piece: LayoutPiece
     /// The button picked in the group, or nil while the group itself is.
     let picked: UUID?
-    let session: BrowserLayoutEditorSession
+    let session: any BrowserLayoutEditing
 
     @State private var drag: Drag?
     /// The button let go or put back, until it stands in its place again.
@@ -133,7 +133,7 @@ struct BrowserLayoutGroupPicture: View {
     // MARK: - Actions - Dragging
 
     private func carrying(_ button: LayoutPiece) -> some Gesture {
-        DragGesture(minimumDistance: BrowserLayoutEditorSession.liftDistance, coordinateSpace: .named(picture))
+        DragGesture(minimumDistance: session.liftDistance, coordinateSpace: .named(picture))
             .onChanged { value in
                 guard !isPutBack else { return }
                 if drag == nil { session.buttonReleaser = putBack }

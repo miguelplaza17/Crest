@@ -20,12 +20,12 @@ extension BrowserLayoutPlan {
 
     /// The piece `item` is, when it is one.
     @MainActor static func piece(_ item: LayoutItem) -> LayoutPiece? {
-        item.visit(with: PieceReader())
+        item.piece
     }
 
     /// The row `item` is, when it is one.
     @MainActor static func row(_ item: LayoutItem) -> LayoutRow? {
-        item.visit(with: RowReader())
+        item.row
     }
 
     @MainActor static func startsWithWindowButtons(_ items: [LayoutItem]) -> Bool {
@@ -57,19 +57,5 @@ extension BrowserLayoutPlan {
         func layoutKeptItem(_ value: LayoutKeptItem) -> [LayoutPiece] { [] }
         func layoutPiece(_ value: LayoutPiece) -> [LayoutPiece] { [value] }
         func layoutRow(_ value: LayoutRow) -> [LayoutPiece] { value.items.flatMap { $0.visit(with: self) } }
-    }
-
-    @MainActor
-    private struct PieceReader: LayoutItemVisitor {
-        func layoutKeptItem(_ value: LayoutKeptItem) -> LayoutPiece? { nil }
-        func layoutPiece(_ value: LayoutPiece) -> LayoutPiece? { value }
-        func layoutRow(_ value: LayoutRow) -> LayoutPiece? { nil }
-    }
-
-    @MainActor
-    private struct RowReader: LayoutItemVisitor {
-        func layoutKeptItem(_ value: LayoutKeptItem) -> LayoutRow? { nil }
-        func layoutPiece(_ value: LayoutPiece) -> LayoutRow? { nil }
-        func layoutRow(_ value: LayoutRow) -> LayoutRow? { value }
     }
 }
