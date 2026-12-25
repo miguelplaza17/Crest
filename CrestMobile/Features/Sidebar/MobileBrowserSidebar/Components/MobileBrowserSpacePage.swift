@@ -161,9 +161,11 @@ struct MobileBrowserSpacePage: View {
             .modifier(MobileLayoutPieceEditing(piece: piece, session: editing, space: space))
             .padding(.horizontal, wellInset)
         } else if case .layoutPiece(let piece) = item, piece.kind == .pinnedTabs {
+            let rows = arrangement.pieces.sizing(of: piece)?.tileRows
             Group {
-                // The editor keeps a place for them while a Space has none.
-                if space.shownPins.isEmpty, isArranging {
+                // The editor keeps a place for them while a Space has none,
+                // or as many as a person made room for.
+                if space.shownPins.isEmpty, isArranging, rows == nil {
                     MobileLayoutStandIn(piece: piece)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
@@ -172,8 +174,7 @@ struct MobileBrowserSpacePage: View {
                     )
                     .environment(
                         \.browserPinnedTabArrangement,
-                        BrowserPinnedTabArrangement(
-                            holds: arrangement.pieces.sizing(of: piece)?.tileRows, showsPlaces: isArranging))
+                        BrowserPinnedTabArrangement(holds: rows, showsPlaces: isArranging))
                 }
             }
             .modifier(MobileLayoutPieceEditing(piece: piece, session: editing, space: space))
